@@ -3,10 +3,10 @@ import enums.UnitOutput;
 import java.io.IOException;
 import java.util.ArrayList;
 
-public class BackEnd {
+public class CalculationService {
 
-    public BackEnd (double[] inputVelocity, double[] inputMaxM, double[] inputAltitude, UnitInput[] unitInput, UnitOutput[] unitOutput,
-                    String path)
+    public CalculationService(double[] inputVelocity, double[] inputMaxM, double[] inputAltitude, UnitInput[] unitInput, UnitOutput[] unitOutput,
+                              String path)
     {
         this.inputVelocity = inputVelocity;
         this.inputMaxM = inputMaxM;
@@ -34,13 +34,11 @@ public class BackEnd {
 
     /** Рассчитывает результаты для диапазона или списка высот. */
     protected Engine calculate(double[] heights) {
-        // ограничения для скоростей в следующем порядке: Vd, Vc, Va, Vs
-        // типы ограничений: 1 - ограничение сверху по значению маха; 2 - ограничение сверху махом другой скорости; 0 - ограничения отсутствуют
-        int[] settingLimitType = new int[] {1, 1, 2, 0};
-
-        // относительные положения параметров (внутренние смещения) в соответствующих массивах (блоках):
+        // Ограничения рядов Vd, Vc, Va, Vs: 1 — предел Маха, 2 — сравнение с Vc, 0 — без ограничения.
+        int[] settingLimitType = {1, 1, 2, 0};
+        // Относительные положения параметров (внутренние смещения) в соответствующих массивах (блоках):
         // 0. Блок высот:
-        // 0 - положение высоты (в метрах) в блоке высот (индекс) - по ним проходят внутренние рассчеты;
+        // 0 - положение высоты (в метрах) в блоке высот (индекс) - по ним проходят внутренние расчеты;
         // 1 - положение высоты в футах для таблицы;
         // 2 - положение высоты в исходных данных без конвертации.
         // 1. Блок параметров атмосферы:

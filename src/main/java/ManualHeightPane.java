@@ -52,7 +52,9 @@ import solvers.SolverUnitConverter;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.StringJoiner;
+import java.util.function.DoubleUnaryOperator;
 
 
 /** Панель ручного ввода высот, просмотра результатов и построения диаграмм. */
@@ -123,6 +125,12 @@ final class ManualHeightPane extends VBox {
         Button copy = new Button("Копировать строки");
         copy.disableProperty().bind(Bindings.isEmpty(table.getSelectionModel().getSelectedItems()));
         copy.setOnAction(event -> copySelectedRows());
+        Button copyHeaders = new Button("Копировать заголовки");
+        copyHeaders.setOnAction(event -> {
+            ClipboardContent content = new ClipboardContent();
+            content.putString(tableHeadersForExcel());
+            Clipboard.getSystemClipboard().setContent(content);
+        });
         Button diagram = new Button("Диаграмма");
         diagram.visibleProperty().bind(Bindings.createBooleanBinding(
                 () -> !Boolean.TRUE.equals(manualMode.getValue()), manualMode));
@@ -148,7 +156,7 @@ final class ManualHeightPane extends VBox {
         Label title = new Label("Результаты расчета");
         title.setMaxWidth(Double.MAX_VALUE);
         title.setAlignment(Pos.CENTER);
-        getChildren().addAll(title, inputControls, table, new HBox(6, copy, diagram));
+        getChildren().addAll(title, inputControls, table, new HBox(6, copyHeaders, copy, diagram));
         manualMode.addListener((observable, previous, manual) -> {
             rangeCalculation.set(null);
             rangeUnits = null;
@@ -156,6 +164,15 @@ final class ManualHeightPane extends VBox {
             configureResultColumns(null);
         });
         configureResultColumns(null);
+    }
+
+    /** Формирует нижний ряд заголовков в порядке столбцов таблицы для вставки в Excel. */
+    private String tableHeadersForExcel() {
+        var headers = new StringJoiner("\t");
+        for (TableColumn<HeightRow, ?> column : table.getVisibleLeafColumns()) {
+            headers.add(column.getText());
+        }
+        return headers.toString();
     }
 
     /** Копирует выбранные строки в порядке таблицы для вставки в Excel. */
@@ -226,6 +243,26 @@ final class ManualHeightPane extends VBox {
     /** Возвращает введённые высоты в порядке строк таблицы. */
     double[] getManualHeights() {
         return manualRows.stream().mapToDouble(row -> row.height).toArray();
+    }
+
+    /** Пересчитывает список и текущий ввод при изменении исходной единицы высоты. */
+    void convertHeights(DoubleUnaryOperator convert) {
+        double enteredHeight = parseEnteredHeight();
+        var converted = new ArrayList<HeightRow>();
+        for (HeightRow row : manualRows) {
+            double value = convert.applyAsDouble(row.height);
+            if (Double.isFinite(value)) {
+                value = Double.parseDouble(InputOverviewController.formatConvertedInput(value));
+            }
+            converted.add(new HeightRow(value));
+        }
+        manualRows.setAll(converted);
+        if (Double.isFinite(enteredHeight)) {
+            double value = convert.applyAsDouble(enteredHeight);
+            if (Double.isFinite(value)) {
+                heightInput.setText(InputOverviewController.formatConvertedInput(value));
+            }
+        }
     }
 
     /** Показывает расчётные строки с тем же шагом и единицами, что и в Excel. */
@@ -479,8 +516,7 @@ final class ManualHeightPane extends VBox {
 
     /** Выводит введённые высоты и пустые столбцы либо готовые расчётные блоки. */
     private void configureResultColumns(List<double[][]> blocks) {
-        TableColumn.SortType heightSort = table.getSortOrder().isEmpty()
-                ? null : table.getSortOrder().get(0).getSortType();
+        var previousSort = List.copyOf(table.getSortOrder());
         hasResults = blocks != null;
         table.getColumns().clear();
         addResultGroup(hasResults ? blocks.get(0) : null, "Высота",
@@ -493,11 +529,17 @@ final class ManualHeightPane extends VBox {
             addResultGroup(hasResults ? blocks.get(i + 2) : null, series[i], new String[]{"CAS", "Мах", "TAS", "EAS", "Скоростной напор"},
                     new UnitOutput[]{units[2], units[6], units[2], units[2], units[4]}, -1, true);
         }
-        if (heightSort != null) {
-            TableColumn<HeightRow, ?> height = table.getColumns().get(0).getColumns().get(0);
-            height.setSortType(heightSort);
-            table.getSortOrder().setAll(List.of(height));
+        var sortOrder = new ArrayList<TableColumn<HeightRow, ?>>();
+        for (var previous : previousSort) {
+            for (var column : table.getVisibleLeafColumns()) {
+                if (previous.getId().equals(column.getId())) {
+                    column.setSortType(previous.getSortType());
+                    sortOrder.add(column);
+                    break;
+                }
+            }
         }
+        table.getSortOrder().setAll(sortOrder);
     }
 
     /** Создаёт группу столбцов и форматирует результат при отображении ячейки. */
@@ -508,18 +550,16 @@ final class ManualHeightPane extends VBox {
         for (int column = 0; column < names.length; column++) {
             int index = column;
             UnitOutput unit = units[column];
+            String numberFormat = "%." + unit.getUnitPrecision() + "f";
             String header = unit == UnitOutput.Dimensionless_Mach ? names[column] : names[column] + ", " + unit.getUnitName();
             TableColumn<HeightRow, String> result = new TableColumn<>(header);
+            result.setId(title + ":" + column);
             boolean inputHeight = values == null && alreadyConvertedColumn == 1 && column == 0;
             // До расчёта первая колонка высоты показывает исходный ввод и его единицу.
             if (inputHeight) {
                 result.textProperty().bind(Bindings.concat("Высота, ", inputUnit));
             }
-            boolean primaryHeight = alreadyConvertedColumn == 1 && column == 0;
-            result.setSortable(primaryHeight);
-            if (primaryHeight) {
-                result.setComparator((first, second) -> Double.compare(Double.parseDouble(first), Double.parseDouble(second)));
-            }
+            result.setComparator((first, second) -> compareResultValues(first, second, result.getSortType()));
             result.setPrefWidth(Math.max(95, 8 * header.length()));
             result.setCellValueFactory(cell -> {
                 int row = cell.getValue().resultIndex;
@@ -533,10 +573,22 @@ final class ManualHeightPane extends VBox {
                 }
                 // Высота в футах уже преобразована при заполнении блока высот.
                 double converted = index == alreadyConvertedColumn ? value : converter.getSIToUnitOutput(unit, value);
-                return new ReadOnlyStringWrapper(Double.toString(Precision.round(converted, unit.getUnitPrecision())));
+                double rounded = Precision.round(converted, unit.getUnitPrecision());
+                return new ReadOnlyStringWrapper(String.format(Locale.ROOT, numberFormat, rounded));
             });
             group.getColumns().add(result);
         }
         table.getColumns().add(group);
+    }
+
+    /** Сравнивает числа и ставит отсутствующие результаты в конец при любом направлении сортировки. */
+    private int compareResultValues(String first, String second, TableColumn.SortType direction) {
+        boolean firstMissing = first == null || first.isEmpty() || first.equals("—");
+        boolean secondMissing = second == null || second.isEmpty() || second.equals("—");
+        if (firstMissing || secondMissing) {
+            int order = Boolean.compare(firstMissing, secondMissing);
+            return direction == TableColumn.SortType.DESCENDING ? -order : order;
+        }
+        return Double.compare(Double.parseDouble(first), Double.parseDouble(second));
     }
 }

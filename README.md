@@ -1,6 +1,15 @@
 # VHdiagram
 Calculation of flight speeds and altitudes, export of results to Excel.
 
+## Ограничения скоростей по умолчанию
+
+| Ряд | Ограничение |
+| --- | --- |
+| Vd | Число Маха ограничено значением `Md max`. |
+| Vc | Число Маха ограничено значением `Mc max`. |
+| Va | Точка исключается, если число Маха Va превышает рассчитанное число Маха Vc на той же высоте. |
+| Vs | Верхнего ограничения по числу Маха нет. |
+
 ## Переносимая версия для Windows
 
 В IntelliJ IDEA укажите JDK 26 в **Settings → Build, Execution, Deployment → Build Tools → Maven → Runner → JRE**. Выберите конфигурацию **Build Portable Windows** в меню **Run** и запустите её. Из терминала эту же сборку запускает команда `mvn -Pportable-windows verify`.

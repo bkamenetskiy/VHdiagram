@@ -11,10 +11,13 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
+import solvers.SolverUnitConverter;
 import javax.swing.filechooser.FileSystemView;
 import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.Arrays;
 import java.util.regex.Pattern;
 
@@ -27,6 +30,7 @@ public class InputOverviewController {
 
     private final UnitInput[] unitInput = new UnitInput[2];
     private final UnitOutput[] unitOutput = new UnitOutput[7];
+    private final SolverUnitConverter unitConverter = new SolverUnitConverter();
 
     @FXML
     private ComboBox<String> comboBox1;
@@ -210,9 +214,11 @@ public class InputOverviewController {
     }
 
     /**
-     * Считывает выбранные в форме единицы измерения для исходных данных и результатов.
+     * Обновляет единицы формы и пересчитывает введённые значения при смене исходных единиц.
      */
     public void onComboBoxChanged() {
+        UnitInput previousHeightUnit = unitInput[0];
+        UnitInput previousSpeedUnit = unitInput[1];
 
         // единицы измерения исходных данных
         // высота
@@ -310,7 +316,33 @@ public class InputOverviewController {
         }
         if (manualHeights != null) {
             clearCalculationResults();
+            if (previousHeightUnit != unitInput[0]) {
+                convertInputFields(previousHeightUnit, unitInput[0], textField7, textField8, textField9);
+                manualHeights.convertHeights(value -> unitConverter.convertInput(previousHeightUnit, unitInput[0], value));
+            }
+            if (previousSpeedUnit != unitInput[1]) {
+                convertInputFields(previousSpeedUnit, unitInput[1], textField1, textField2, textField3, textField4);
+            }
         }
+    }
+
+    /** Пересчитывает заполненные поля, оставляя незавершённый ввод доступным для редактирования. */
+    private void convertInputFields(UnitInput from, UnitInput to, TextField... fields) {
+        for (TextField field : fields) {
+            try {
+                double value = unitConverter.convertInput(from, to, Double.parseDouble(field.getText()));
+                if (Double.isFinite(value)) {
+                    field.setText(formatConvertedInput(value));
+                }
+            } catch (NumberFormatException ignored) {
+                // Пустое поле или незавершённое число будет проверено при расчёте.
+            }
+        }
+    }
+
+    /** Записывает пересчитанное число в десятичном виде, допустимом для поля ввода. */
+    static String formatConvertedInput(double value) {
+        return BigDecimal.valueOf(value).round(MathContext.DECIMAL64).stripTrailingZeros().toPlainString();
     }
 
     /** Проверяет заполнение обязательных полей для выбранного способа задания высот. */
@@ -339,7 +371,8 @@ public class InputOverviewController {
             double[] inputMaxM = readNumbers(textField5, textField6);
             double[] inputAltitude = manual ? null : readNumbers(textField7, textField8, textField9);
             double[] heights = manual ? manualHeights.getManualHeights() : null;
-            calculation = new BackEnd(inputVelocity, inputMaxM, inputAltitude, unitInput, unitOutput, null).calculate(heights);
+            calculation = new CalculationService(inputVelocity, inputMaxM, inputAltitude, unitInput, unitOutput, null)
+                    .calculate(heights);
         } catch (NumberFormatException ex) {
             new Alert(Alert.AlertType.ERROR, "Проверьте числовые значения во всех полях ввода.").showAndWait();
             return;

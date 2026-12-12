@@ -153,7 +153,6 @@
                         <TextField fx:id="plotStepField" accessibleText="Шаг" prefWidth="72.0" />
                         <Label fx:id="plotStepUnit" />
                      </HBox>
-                     <CheckBox mnemonicParsing="false" text="Высота в футах" />
                   </VBox>
                </children>
             </AnchorPane>

@@ -11,6 +11,11 @@ import enums.UnitOutput;
 
 public class SolverUnitConverter {
 
+    /** Пересчитывает исходную величину между единицами одной размерности. */
+    public double convertInput(UnitInput from, UnitInput to, double value) {
+        return from == to ? value : getUnitInputToSI(from, value) / getUnitInputToSI(to, 1.0);
+    }
+
     // конвертирует при экспорте в excel из внутренних единиц СИ в заданные пользователем
     public double getSIToUnitOutput(UnitOutput outputUnitType, double value) {
 
