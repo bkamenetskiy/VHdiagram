@@ -145,7 +145,7 @@ final class ManualHeightPane extends VBox {
         inputControls.setAlignment(Pos.BOTTOM_LEFT);
         inputControls.visibleProperty().bind(manualMode);
         inputControls.managedProperty().bind(inputControls.visibleProperty());
-        Label title = new Label("Высоты и результаты расчёта");
+        Label title = new Label("Результаты расчета");
         title.setMaxWidth(Double.MAX_VALUE);
         title.setAlignment(Pos.CENTER);
         getChildren().addAll(title, inputControls, table, new HBox(6, copy, diagram));
@@ -256,7 +256,7 @@ final class ManualHeightPane extends VBox {
         if (rangeCalculation.get() == null) {
             return;
         }
-        CheckBox minorGrid = new CheckBox("Вспомогательная сетка");
+        CheckBox minorGrid = new CheckBox("Дополнительная сетка");
         Tab speedTab = new Tab("Истинная скорость");
         TabPane charts = new TabPane(
                 new Tab("Число Маха", createChart("Число Маха", 1, rangeUnits[6],
@@ -274,7 +274,7 @@ final class ManualHeightPane extends VBox {
         Stage window = new Stage();
         window.initOwner(getScene().getWindow());
         window.initModality(Modality.WINDOW_MODAL);
-        window.setTitle("Диаграммы расчёта по высотам");
+        window.setTitle("Диаграмма скоростей");
         Button copyImage = new Button("Копировать рисунок");
         copyImage.setOnAction(event -> copyDiagram(charts));
         HBox actions = new HBox(12, copyImage, minorGrid);
