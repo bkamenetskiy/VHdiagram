@@ -14,31 +14,16 @@ public class SolverAtmosphere {
 
    private ModelAtmosphere atmParamCalc = new ModelAtmosphere();
 
-   // заполнение блока высот. высота пишется в столбец с индексом, указанным пользователем в переменной internalOffsetsAltitude
-   public void getAltitude(double[][] dataArray, int[] internalOffsetsAltitude, double initAltitude, SolverUnitConverter unitConverter, UnitInput[] unitInput) {
-
-       double altitude = 0.0;
-       double altitudeInc;
-
-       // шаг приращения по высоте для разных единиц измерения
-       if (unitInput[0] == UnitInput.Kilometer) {
-           altitudeInc = 0.001;
-       } else {
-           altitudeInc = 1.0;
-       }
-
-       for (int row = 0; row <= dataArray.length - 1; row++) {
-
-            // во "вспомогательный" столбец [2] пишутся высоты без конвертации
-            dataArray[row][internalOffsetsAltitude[2]] = altitude + initAltitude;
-            // в столбец [0] пишутся соответствующие им метры
-            dataArray[row][internalOffsetsAltitude[0]] = unitConverter.getUnitInputToSI(unitInput[0], dataArray[row][internalOffsetsAltitude[2]]);
-            // в столбец [1] пишутся соответствующие им футы, переведенные из столбца [0]
-            dataArray[row][internalOffsetsAltitude[1]] = unitConverter.getSIToUnitOutput(UnitOutput.Foot, dataArray[row][internalOffsetsAltitude[0]]);
-            altitude += altitudeInc;
+   /** Заполняет блок высот в метрах, футах и исходной единице. */
+   public void getAltitude(double[][] dataArray, int[] columns, double[] heights,
+                           SolverUnitConverter converter, UnitInput inputUnit) {
+       for (int row = 0; row < heights.length; row++) {
+           double meters = converter.getUnitInputToSI(inputUnit, heights[row]);
+           dataArray[row][columns[0]] = meters;
+           dataArray[row][columns[1]] = converter.getSIToUnitOutput(UnitOutput.Foot, meters);
+           dataArray[row][columns[2]] = heights[row];
        }
    }
-
     // расчет параметров атмосферы в отдельном блоке.
     // dataArray - массив в который пишутся параметры атмосферы; dataAltitude - массив из которого берутся высоты
     public void getAtmParam(double[][] dataArray, double[][] dataAltitude, int[] internalOffsetsAltitude, int[] internalOffsetsAtmParam) {

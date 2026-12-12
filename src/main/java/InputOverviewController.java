@@ -1,11 +1,16 @@
 import enums.UnitInput;
 import enums.UnitOutput;
 import javafx.beans.Observable;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.stage.Stage;
 import javax.swing.filechooser.FileSystemView;
 import java.awt.Desktop;
 import java.io.File;
@@ -67,6 +72,14 @@ public class InputOverviewController {
     private TextField plotStepField;
     @FXML
     private Label plotStepUnit;
+    @FXML
+    private CheckBox manualHeightSelection;
+    @FXML
+    private VBox manualHeightHost;
+    @FXML
+    private Button exportButton;
+    private ManualHeightPane manualHeights;
+    private final SimpleBooleanProperty showRangeResults = new SimpleBooleanProperty(false);
 
 
     /**
@@ -139,12 +152,13 @@ public class InputOverviewController {
         }
 
         configurePlotStep();
-        Observable[] fieldLengths = Arrays.stream(numericFields)
-                .map(TextField::lengthProperty)
-                .toArray(Observable[]::new);
-        button1.disableProperty().bind(Bindings.createBooleanBinding(
-                () -> Arrays.stream(numericFields).anyMatch(field -> field.getLength() == 0), fieldLengths)
-                .or(simplifiedPlotting.selectedProperty().and(plotStepField.textProperty().isEmpty())));
+        configureManualHeights();
+        var missingSpeed = missingFields(textField1, textField2, textField3, textField4, textField5, textField6);
+        var missingGrid = missingFields(textField7, textField8, textField9)
+                .or(simplifiedPlotting.selectedProperty().and(plotStepField.textProperty().isEmpty()));
+        button1.disableProperty().bind(missingSpeed.or(Bindings.when(manualHeightSelection.selectedProperty())
+                .then(manualHeights.hasNoManualHeights()).otherwise(missingGrid)));
+        exportButton.disableProperty().bind(button1.disableProperty());
         savedFileLink.managedProperty().bind(savedFileLink.visibleProperty());
     }
 
@@ -158,6 +172,24 @@ public class InputOverviewController {
         plotStepUnit.textProperty().bind(comboBox1.valueProperty());
         plotStepField.setTextFormatter(new TextFormatter<>(change ->
                 POSITIVE_INTEGER_INPUT.matcher(change.getControlNewText()).matches() ? change : null));
+    }
+
+    /** Показывает панель ручного ввода справа и выделяет ей место в окне. */
+    private void configureManualHeights() {
+        manualHeights = new ManualHeightPane(comboBox1.valueProperty(), manualHeightSelection.selectedProperty(), unitOutput);
+        manualHeightHost.getChildren().add(manualHeights);
+        VBox.setVgrow(manualHeights, Priority.ALWAYS);
+        manualHeightHost.visibleProperty().bind(manualHeightSelection.selectedProperty().or(showRangeResults));
+        manualHeightHost.managedProperty().bind(manualHeightHost.visibleProperty());
+        manualHeightSelection.selectedProperty().addListener((observable, previous, selected) -> showRangeResults.set(false));
+        manualHeightHost.visibleProperty().addListener((observable, previous, selected) -> {
+            if (manualHeightHost.getScene() != null && manualHeightHost.getScene().getWindow() instanceof Stage) {
+                Stage stage = (Stage) manualHeightHost.getScene().getWindow();
+                if (!stage.isMaximized() && !stage.isFullScreen()) {
+                    stage.setWidth(stage.getWidth() + (selected ? 1 : -1) * manualHeights.prefWidth(-1));
+                }
+            }
+        });
     }
 
     /**
@@ -269,25 +301,54 @@ public class InputOverviewController {
         }
     }
 
-    /**
-     * Проверяет поля и предлагает сохранить диаграмму, начиная с рабочего стола.
-     */
+    /** Проверяет заполнение обязательных полей для выбранного способа задания высот. */
+    private BooleanBinding missingFields(TextField... fields) {
+        Observable[] lengths = Arrays.stream(fields).map(TextField::lengthProperty).toArray(Observable[]::new);
+        return Bindings.createBooleanBinding(() -> Arrays.stream(fields).anyMatch(field -> field.getLength() == 0), lengths);
+    }
+
+    /** Рассчитывает и показывает параметры в таблице. */
     public void onButtonClick() {
+        runCalculation(false);
+    }
+
+    /** Рассчитывает параметры и экспортирует книгу Excel. */
+    public void onExportClick() {
+        runCalculation(true);
+    }
+
+    /** Выбирает источник высот и выводит результат согласно выбранной кнопке. */
+    private void runCalculation(boolean export) {
         showSaveStatus(null, "");
-        double[] inputVelocity;
-        double[] inputMaxM;
-        double[] inputAltitude;
+        boolean manual = manualHeightSelection.isSelected();
+        Engine calculation;
         try {
-            inputVelocity = readNumbers(textField1, textField2, textField3, textField4);
-            inputMaxM = readNumbers(textField5, textField6);
-            inputAltitude = readNumbers(textField7, textField8, textField9);
+            double[] inputVelocity = readNumbers(textField1, textField2, textField3, textField4);
+            double[] inputMaxM = readNumbers(textField5, textField6);
+            double[] inputAltitude = manual ? null : readNumbers(textField7, textField8, textField9);
+            double[] heights = manual ? manualHeights.getManualHeights() : null;
+            calculation = new BackEnd(inputVelocity, inputMaxM, inputAltitude, unitInput, unitOutput, null).calculate(heights);
         } catch (NumberFormatException ex) {
             new Alert(Alert.AlertType.ERROR, "Проверьте числовые значения во всех полях ввода.").showAndWait();
             return;
+        } catch (IllegalArgumentException ex) {
+            new Alert(Alert.AlertType.ERROR, ex.getMessage()).showAndWait();
+            return;
         }
 
+        if (manual || !export) {
+            manualHeights.showResults(calculation, manual);
+        }
+        showRangeResults.set(!manual && !export);
+        if (export) {
+            saveDiagram(calculation);
+        }
+    }
+
+    /** Предлагает выбрать файл и записывает в него рассчитанные данные и диаграммы. */
+    private void saveDiagram(Engine calculation) {
         FileChooser fileChooser = new FileChooser();
-        fileChooser.setTitle("Select directory for save");
+        fileChooser.setTitle("Сохранить результаты");
         fileChooser.setInitialFileName("Result");
         fileChooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Excel", "*.xlsx"));
         File desktop = FileSystemView.getFileSystemView().getHomeDirectory();
@@ -295,28 +356,18 @@ public class InputOverviewController {
             fileChooser.setInitialDirectory(desktop);
         }
         File file = fileChooser.showSaveDialog(button1.getScene().getWindow());
-        saveDiagram(file, inputVelocity, inputMaxM, inputAltitude);
-    }
-
-    /**
-     * Запускает расчёт и экспорт, затем отображает итог записи выбранного файла.
-     */
-    private void saveDiagram(File file, double[] inputVelocity, double[] inputMaxM, double[] inputAltitude) {
         if (file == null) {
             showSaveStatus(null, SAVE_ERROR);
             return;
         }
-
         try {
-            BackEnd back = new BackEnd(inputVelocity, inputMaxM, inputAltitude, unitInput, unitOutput, file.getAbsolutePath());
-            back.back();
+            calculation.exportExcel(file.getAbsolutePath());
             showSaveStatus(file, "");
         } catch (IOException | RuntimeException ex) {
             showSaveStatus(null, SAVE_ERROR);
             ex.printStackTrace();
         }
     }
-
     /**
      * Показывает ссылку на сохранённый файл или текст статуса рядом с кнопкой расчёта.
      */

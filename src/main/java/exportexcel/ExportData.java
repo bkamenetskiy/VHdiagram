@@ -1,6 +1,5 @@
 package exportexcel;
 
-import enums.UnitInput;
 import enums.UnitOutput;
 import org.apache.commons.math3.util.Precision;
 import org.apache.poi.ss.usermodel.*;
@@ -15,8 +14,8 @@ public class ExportData {
      * Номера столбцов, единицы и стили подготавливаются перед записью строк.
      */
     public void exportData(XSSFWorkbook dataBook, XSSFSheet sheet, ArrayList<double[][]> listData, ArrayList<int[]> listInternalOffsets,
-                           int globalVerticalOffset, int localVerticalOffset, double outputAltitudeInc, int rowCount, int[] rowEndIndex,
-                           UnitOutput[] unitOutput, SolverUnitConverter unitConverter, UnitInput[] unitInput) {
+                           int globalVerticalOffset, int localVerticalOffset, int rowStep, int[] rowEndIndex,
+                           UnitOutput[] unitOutput, SolverUnitConverter unitConverter) {
 
         XSSFRow rowData;                                                                                                // строка
         Cell cell;                                                                                                      // ячейка
@@ -24,7 +23,6 @@ public class ExportData {
         UnitMatching unitMatching = new UnitMatching();                                                                 // сопоставитель номера столбца и единицы измерения
 
         // вспомогательные переменные
-        int rowDataArray = 0;                                                                                           // счетчик строк в массивах данных
         int rowSheetInc = 0;                                                                                            // счетчик строк в листе excel
         // создание стилей ячеек
         cellStyleNumber.createCellStyle(dataBook, unitOutput);
@@ -52,17 +50,10 @@ public class ExportData {
             blockOffset += block == 0 ? columnCount - 1 : columnCount;
         }
 
-        if (unitInput[0] == UnitInput.Kilometer) {
-            outputAltitudeInc = outputAltitudeInc * 1000.0;
-        }
-
-        // до тех пор, пока текущее значение высоты во вспомогательном столбце меньше чем максимальное значение в этом же столбце, выполняется цикл
-        while (listData.get(0)[rowDataArray][listInternalOffsets.get(0)[2]] <= listData.get(0)[listData.get(0).length-1][listInternalOffsets.get(0)[2]]) {
-
-            //System.out.println(listData.get(0)[rowDataArray][listInternalOffsets.get(0)[2]] +" "+ listData.get(0)[listData.get(0).length-1][listInternalOffsets.get(0)[2]]);
-
-            // создание строки
-            rowData = sheet.createRow((short) rowSheetInc + localVerticalOffset + globalVerticalOffset);
+        // Идём по индексам массива, в том числе для высот, введённых вне порядка.
+        for (long index = 0; index < listData.get(0).length; index += rowStep) {
+            int rowDataArray = (int) index;
+            rowData = sheet.createRow(rowSheetInc + localVerticalOffset + globalVerticalOffset);
 
             // Берём текущую строку каждого блока и используем готовые параметры её столбцов.
             for (int listDataIndex = 0; listDataIndex < blockCount; listDataIndex++) {
@@ -121,12 +112,6 @@ public class ExportData {
                 }
             }
 
-            // по достижении максимального значения цикл должен быть прерван чтобы не добавить лишние инкременты и не вылететь с ошибкой
-            if (listData.get(0)[rowDataArray][listInternalOffsets.get(0)[2]] == listData.get(0)[listData.get(0).length-1][listInternalOffsets.get(0)[2]]) {
-                break;
-            }
-
-            rowDataArray = rowDataArray + (int) outputAltitudeInc;                                                        // установка значения следующей высоты для вывода
             rowSheetInc++;                                                                                              // установка индекса следующей строки
         }
     }

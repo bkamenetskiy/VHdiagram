@@ -1,0 +1,29 @@
+.result-chart,
+.result-chart .chart-content,
+.result-chart .chart-plot-background,
+.result-chart-legend {
+    -fx-background-color: white;
+}
+
+.result-chart .chart-alternative-row-fill,
+.result-chart .chart-alternative-column-fill {
+    -fx-fill: transparent;
+}
+
+.result-chart .chart-horizontal-zero-line,
+.result-chart .chart-vertical-zero-line {
+    -fx-stroke: #666666;
+    -fx-stroke-width: 2;
+}
+
+.result-chart .chart-horizontal-grid-lines,
+.result-chart .chart-vertical-grid-lines {
+    -fx-stroke-width: 1.3;
+}
+
+.result-chart-minor-grid {
+    -fx-stroke: derive(-fx-background, -10%);
+    -fx-stroke-width: 0.8;
+    -fx-stroke-line-cap: round;
+    -fx-stroke-dash-array: 0.4 3.6;
+}

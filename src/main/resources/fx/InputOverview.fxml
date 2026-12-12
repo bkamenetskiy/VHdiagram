@@ -17,7 +17,8 @@
 
 <AnchorPane prefHeight="400.0" prefWidth="450.0" xmlns="http://javafx.com/javafx/8.0.231" xmlns:fx="http://javafx.com/fxml/1" fx:controller="InputOverviewController">
    <children>
-      <SplitPane dividerPositions="0.36" layoutX="189.0" layoutY="84.0" prefHeight="160.0" prefWidth="200.0" AnchorPane.bottomAnchor="46.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+      <HBox AnchorPane.bottomAnchor="46.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+      <SplitPane dividerPositions="0.36" minWidth="450.0" prefWidth="450.0" maxWidth="450.0">
         <items>
           <AnchorPane minHeight="0.0" minWidth="0.0" prefHeight="160.0" prefWidth="100.0">
                <children>
@@ -142,6 +143,7 @@
                   </GridPane>
                   <Label alignment="CENTER" text="Настройки графика" textAlignment="CENTER" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="264.0" />
                   <VBox spacing="4.0" AnchorPane.leftAnchor="15.0" AnchorPane.rightAnchor="15.0" AnchorPane.topAnchor="282.0">
+                     <CheckBox fx:id="manualHeightSelection" mnemonicParsing="false" text="Ручной выбор высот" />
                      <CheckBox fx:id="simplifiedPlotting" mnemonicParsing="false" text="Упрощенное построение по шагу" />
                      <HBox fx:id="plotStepControls" alignment="CENTER_LEFT" managed="false" spacing="6.0" visible="false">
                         <VBox.margin>
@@ -157,11 +159,14 @@
             </AnchorPane>
         </items>
       </SplitPane>
-      <HBox alignment="CENTER_RIGHT" fillHeight="false" prefHeight="46.0" spacing="12.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="14.0" AnchorPane.rightAnchor="14.0">
+      <VBox fx:id="manualHeightHost" managed="false" visible="false" HBox.hgrow="ALWAYS" />
+      </HBox>
+      <HBox alignment="CENTER_RIGHT" fillHeight="false" prefHeight="46.0" prefWidth="422.0" spacing="12.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="14.0">
          <children>
             <Label fx:id="saveStatus" minWidth="0.0" textAlignment="RIGHT" textFill="FIREBRICK" wrapText="true" />
             <Hyperlink fx:id="savedFileLink" text="Файл сохранен" textFill="DARKGREEN" underline="true" visible="false" />
             <Button fx:id="button1" mnemonicParsing="false" onAction="#onButtonClick" text="Рассчитать" />
+            <Button fx:id="exportButton" mnemonicParsing="false" onAction="#onExportClick" text="Экспортировать" />
          </children>
       </HBox>
    </children>

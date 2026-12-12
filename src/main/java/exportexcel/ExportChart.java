@@ -44,7 +44,13 @@ public class ExportChart {
         int altitudeColumn = listInternalOffsets.get(0)[0];
         int lastAltitudeRow = firstRow + Arrays.stream(rowEndIndex).max().orElse(0);
         double minAltitude = sheet.getRow(firstRow).getCell(altitudeColumn).getNumericCellValue();
-        double maxAltitude = sheet.getRow(lastAltitudeRow).getCell(altitudeColumn).getNumericCellValue();
+        double maxAltitude = minAltitude;
+        // Высоты ручного режима могут идти в произвольном порядке.
+        for (int row = firstRow + 1; row <= lastAltitudeRow; row++) {
+            double altitude = sheet.getRow(row).getCell(altitudeColumn).getNumericCellValue();
+            minAltitude = Math.min(minAltitude, altitude);
+            maxAltitude = Math.max(maxAltitude, altitude);
+        }
         double xTitleY = getHorizontalAxisTitleY(minAltitude, maxAltitude);
         XDDFScatterChartData dataMach = createScatterData(chartMach, "M", "0.0", unitOutput[0], 0.93, xTitleY);
         XDDFScatterChartData dataVtas = createScatterData(chartVtas, "Vtas, " + unitOutput[2].getUnitName(),

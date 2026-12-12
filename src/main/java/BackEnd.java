@@ -29,6 +29,11 @@ public class BackEnd {
      * @throws IOException если книгу не удалось записать
      */
     protected void back() throws IOException {
+        calculate(null).exportExcel(path);
+    }
+
+    /** Рассчитывает результаты для диапазона или списка высот. */
+    protected Engine calculate(double[] heights) {
         // ограничения для скоростей в следующем порядке: Vd, Vc, Va, Vs
         // типы ограничений: 1 - ограничение сверху по значению маха; 2 - ограничение сверху махом другой скорости; 0 - ограничения отсутствуют
         int[] settingLimitType = new int[] {1, 1, 2, 0};
@@ -63,10 +68,8 @@ public class BackEnd {
         Engine engine = new Engine(settingLimitType, listInternalOffsets, this.inputAltitude, this.inputVelocity, this.unitOutput, this.unitInput);
 
         // Рассчитываем параметры атмосферы и скорости по высотам с учётом предельных чисел Маха.
-        engine.dataArray(this.inputMaxM);
-
-        // Формируем книгу Excel с таблицей и диаграммами и сохраняем её по выбранному пути.
-        engine.exportExcel(this.path);
+        engine.dataArray(inputMaxM, heights);
+        return engine;
     }
 
 }
