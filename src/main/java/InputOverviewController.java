@@ -153,6 +153,9 @@ public class InputOverviewController {
 
         configurePlotStep();
         configureManualHeights();
+        for (TextField field : numericFields) {
+            field.textProperty().addListener((observable, previous, current) -> clearCalculationResults());
+        }
         var missingSpeed = missingFields(textField1, textField2, textField3, textField4, textField5, textField6);
         var missingGrid = missingFields(textField7, textField8, textField9)
                 .or(simplifiedPlotting.selectedProperty().and(plotStepField.textProperty().isEmpty()));
@@ -160,6 +163,12 @@ public class InputOverviewController {
                 .then(manualHeights.hasNoManualHeights()).otherwise(missingGrid)));
         exportButton.disableProperty().bind(button1.disableProperty());
         savedFileLink.managedProperty().bind(savedFileLink.visibleProperty());
+    }
+
+    /** Очищает результаты, рассчитанные для прежних исходных данных или единиц. */
+    private void clearCalculationResults() {
+        manualHeights.clearResults(manualHeightSelection.isSelected());
+        showRangeResults.set(false);
     }
 
     /**
@@ -298,6 +307,9 @@ public class InputOverviewController {
             default:
                 this.unitOutput[5] = UnitOutput.Kelvin;
                 break;
+        }
+        if (manualHeights != null) {
+            clearCalculationResults();
         }
     }
 

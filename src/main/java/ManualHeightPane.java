@@ -88,14 +88,17 @@ final class ManualHeightPane extends VBox {
         super(8);
         this.inputUnit = inputUnit;
         this.units = units;
-        setPadding(new Insets(10));
+        setPadding(new Insets(1, 10, 10, 10));
         setPrefWidth(550);
         setMinWidth(240);
-        heightInput.setPromptText("Введите высоту");
         heightInput.setAccessibleText("Высота для расчёта");
+        var enteredHeight = Bindings.createDoubleBinding(this::parseEnteredHeight, heightInput.textProperty());
+        var duplicateHeight = Bindings.createBooleanBinding(
+                () -> manualRows.stream().anyMatch(row -> row.height == enteredHeight.get()),
+                enteredHeight, manualRows);
         Button add = new Button("Добавить");
         add.disableProperty().bind(Bindings.createBooleanBinding(
-                () -> !isValidHeight(), heightInput.textProperty()));
+                () -> !Double.isFinite(enteredHeight.get()), enteredHeight).or(duplicateHeight));
         add.setOnAction(event -> addHeight());
         heightInput.setOnAction(event -> {
             if (!add.isDisabled()) {
@@ -104,7 +107,12 @@ final class ManualHeightPane extends VBox {
         });
         Button remove = new Button("Удалить");
         remove.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
-        remove.setOnAction(event -> table.getItems().remove(table.getSelectionModel().getSelectedItem()));
+        remove.setOnAction(event -> {
+            HeightRow selected = table.getSelectionModel().getSelectedItem();
+            if (manualRows.remove(selected)) {
+                clearResults(true);
+            }
+        });
         table.setItems(manualRows);
         table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         table.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
@@ -123,20 +131,29 @@ final class ManualHeightPane extends VBox {
         diagram.setOnAction(event -> showDiagram());
         table.setPlaceholder(new Label("Добавьте высоты для расчёта"));
         VBox.setVgrow(table, Priority.ALWAYS);
-        HBox inputControls = new HBox(6, heightInput, add, remove);
+        Label duplicateError = new Label("Значение повторяется");
+        duplicateError.setTextFill(Color.FIREBRICK);
+        duplicateError.visibleProperty().bind(duplicateHeight);
+        heightInput.styleProperty().bind(Bindings.when(duplicateHeight)
+                .then("-fx-control-inner-background: #ffe5e5; -fx-border-color: firebrick; -fx-border-radius: 3;")
+                .otherwise(""));
+        Label heightLabel = new Label("Высота");
+        heightLabel.setLabelFor(heightInput);
+        HBox heightCaption = new HBox(8, heightLabel, duplicateError);
+        VBox heightEntry = new VBox(3, heightCaption, heightInput);
+        HBox inputControls = new HBox(6, heightEntry, add, remove);
+        inputControls.setAlignment(Pos.BOTTOM_LEFT);
         inputControls.visibleProperty().bind(manualMode);
         inputControls.managedProperty().bind(inputControls.visibleProperty());
-        getChildren().addAll(new Label("Высоты и результаты расчёта"), inputControls, table, new HBox(6, copy, diagram));
+        Label title = new Label("Высоты и результаты расчёта");
+        title.setMaxWidth(Double.MAX_VALUE);
+        title.setAlignment(Pos.CENTER);
+        getChildren().addAll(title, inputControls, table, new HBox(6, copy, diagram));
         manualMode.addListener((observable, previous, manual) -> {
             rangeCalculation.set(null);
             rangeUnits = null;
             table.setItems(manual ? manualRows : FXCollections.observableArrayList());
             configureResultColumns(null);
-        });
-        inputUnit.addListener((observable, previous, current) -> {
-            if (Boolean.TRUE.equals(manualMode.getValue()) && hasResults) {
-                configureResultColumns(null);
-            }
         });
         configureResultColumns(null);
     }
@@ -165,26 +182,40 @@ final class ManualHeightPane extends VBox {
         return Clipboard.getSystemClipboard().setContent(content);
     }
 
-    /** Проверяет, что высота задана конечным десятичным числом. */
-    private boolean isValidHeight() {
+    /** Читает введённую высоту. Для неполного или неверного ввода возвращает NaN. */
+    private double parseEnteredHeight() {
         String value = heightInput.getText().trim();
         if (!value.matches("-?(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)")) {
-            return false;
+            return Double.NaN;
         }
-        return Double.isFinite(Double.parseDouble(value.replace(',', '.')));
+        return Double.parseDouble(value.replace(',', '.'));
     }
 
-    /** Добавляет введённую высоту отдельной строкой. */
+    /** Добавляет новую высоту и сортирует ручной список по возрастанию. */
     private void addHeight() {
-        if (hasResults) {
-            configureResultColumns(null);
-        }
+        clearResults(true);
         HeightRow row = new HeightRow(Double.parseDouble(heightInput.getText().trim().replace(',', '.')));
         manualRows.add(row);
+        TableColumn<HeightRow, ?> height = table.getColumns().get(0).getColumns().get(0);
+        height.setSortType(TableColumn.SortType.ASCENDING);
+        table.getSortOrder().setAll(List.of(height));
         table.sort();
         table.scrollTo(row);
         heightInput.clear();
         heightInput.requestFocus();
+    }
+
+    /** Удаляет расчётные строки и данные диаграмм, сохраняя введённые вручную высоты. */
+    void clearResults(boolean manual) {
+        if (!hasResults) {
+            return;
+        }
+        rangeCalculation.set(null);
+        rangeUnits = null;
+        if (!manual) {
+            table.getItems().clear();
+        }
+        configureResultColumns(null);
     }
 
     /** Отслеживает наличие высот для ручного расчёта. */
